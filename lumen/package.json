@@ -1,0 +1,11 @@
+{
+  "name": "lumen-engineering-profile",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pack:runtime": "node scripts/pack.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "verify": "node scripts/verify.mjs",
+    "plan:source": "node scripts/source-plan.mjs"
+  }
+}

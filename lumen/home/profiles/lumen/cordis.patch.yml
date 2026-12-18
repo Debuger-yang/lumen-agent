@@ -1,0 +1,42 @@
+# Lumen uses scoped tools and skills. Optional software and model adapters
+# are loaded only by explicitly selected overlays.
+- insert:
+    - id: llm
+      name: '@deepseek-ai/dsh-llm'
+    - id: llm-retry
+      name: '@deepseek-ai/dsh-llm-retry'
+    - id: session
+      name: '@deepseek-ai/dsh-session'
+    - id: session-projection
+      name: '@deepseek-ai/dsh-session-projection'
+    - id: sessions
+      name: '@deepseek-ai/dsh-session-persistence-jsonl'
+      config:
+        root: !!js dshHomePath('sessions')
+        compression: none
+    - id: session-checkpoint-policy
+      name: '@deepseek-ai/dsh-session-checkpoint-policy'
+    - id: token-meter
+      name: '@deepseek-ai/dsh-token-meter'
+    - id: compaction
+      name: '@deepseek-ai/dsh-compaction-basic'
+    - id: system-prompt
+      name: '@deepseek-ai/dsh-system-prompt'
+      config:
+        includeHarnessIdentity: false
+        includeRuntimeContext: false
+        personaPrefix: 你是 Lumen 工程助手。遵守本次专业分工，明确数据版本和缺失项。演示样本仅用于验证流程。
+    - id: skills
+      name: '@deepseek-ai/dsh-skill'
+    - id: tools
+      name: '@deepseek-ai/dsh-tools'
+    - id: native
+      name: '@deepseek-ai/dsh-tool-executor-native'
+    - id: agent
+      name: '@deepseek-ai/dsh-agent'
+    - id: agent-loop
+      name: '@deepseek-ai/dsh-agent-loop'
+      config:
+        agents: []
+    - id: lumen
+      name: './app.mjs'

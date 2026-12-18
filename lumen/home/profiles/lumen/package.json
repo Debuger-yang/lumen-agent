@@ -1,0 +1,7 @@
+{
+  "name": "dsh-profile-lumen",
+  "type": "module",
+  "private": true,
+  "dependencies": {},
+  "dsh": { "profile": { "bundles": [] } }
+}

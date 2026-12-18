@@ -1,0 +1,8 @@
+home/sessions/
+home/profiles/lumen/cordis.yml
+home/profiles/lumen/node_modules/
+home/.env
+.env
+runtime/
+runtime.local
+.lumen-test-*/

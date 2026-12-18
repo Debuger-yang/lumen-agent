@@ -1,0 +1,14 @@
+# Explicit opt-in to an OpenAI-compatible endpoint.
+- insert:
+    - id: lumen-compatible
+      name: '@deepseek-ai/dsh-llm-pi-ai'
+      config:
+        providers:
+          lumen-compatible:
+            displayName: Lumen compatible
+            apiKeyEnv: LUMEN_API_KEY
+            api: openai-completions
+            baseURL: !!js process.env.LUMEN_BASE_URL
+            models:
+              - id: !!js process.env.LUMEN_MODEL
+                contextWindow: !!js Number(process.env.LUMEN_CONTEXT_WINDOW ?? 128000)

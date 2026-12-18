@@ -1,0 +1,6 @@
+# Explicit opt-in. Credentials are read from the process environment.
+- insert:
+    - id: lumen-deepseek
+      name: '@deepseek-ai/dsh-llm-deepseek-api-key'
+      config:
+        apiKeyEnv: DEEPSEEK_API_KEY
