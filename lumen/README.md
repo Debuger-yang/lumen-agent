@@ -4,10 +4,10 @@
 
 ## 先运行一次
 
-进入本目录后，用 PowerShell 运行。首次构建使用与本机相同的 npm 版 DSH 0.2.2-rc.5。启动时直接执行裁剪包的 DSH CLI，禁用全局模块查找。默认使用离线模型和样本工具，不需要 API Key。脚本只在本次调用中设置 `DSH_HOME`。
+在 Windows x64 上进入本目录，用 PowerShell 运行。首次构建需要 npm 和网络，下载固定版本的 DSH 0.3.0-rc.4 和项目专用 Node 24.24.0，后续可离线启动。启动脚本临时设置 `DSH_HOME`，禁用全局模块查找。离线样本不需要 API Key。
 
 ```powershell
-if (-not $env:LUMEN_RUNTIME -and -not (Test-Path './runtime') -and -not (Test-Path './runtime.local')) { node scripts/pack.mjs }
+if (-not $env:LUMEN_RUNTIME -and -not (Test-Path './runtime-0.3.0-rc.4') -and -not (Test-Path './runtime.local')) { .\build.ps1 }
 .\demo.ps1
 .\demo.ps1 '分析配光' '继续对比上一版' '看支架装配间隙'
 .\demo.ps1 '切换到结构工程师' '检查配光基准' '/auto' '电流变化后复核温升和配光'
@@ -18,17 +18,46 @@ node scripts/verify.mjs
 
 一次命令中的每个字符串是一轮输入。单独输入 `/光学`、`/电气`、`/CAE` 或 `/结构` 可以锁定后续职责。输入 `/auto` 恢复自动分配。指令后直接跟任务只对当前轮生效。只切换职责不会发起模型或工具调用。
 
-**验证范围**  在 Windows x64、Node 24.14.0、DSH 0.2.2-rc.5 上运行。专业工具仍使用固定样本 DEMO-A / R2。样本数值不可作为真实项目结论。见[裁剪步骤与验证结果](VALIDATION.md)。
+**验证范围**　四个内置工具使用固定样本 DEMO-A / R2。样本数值不可作为真实项目结论。见[裁剪步骤与验证结果](VALIDATION.md)。
+
+## 恢复已完成的会话
+
+新建会话时会打印专业会话 ID。下次启动时，把需要继续的那一个 ID 传给启动脚本。
+
+```powershell
+.\demo.ps1 -ResumeSession '<上次输出的完整会话 ID>' '继续对比上一版'
+```
+
+[会话模块](home/profiles/lumen/session.mjs)复用 DSH 的 `ctx.agents.create` 和 `ctx.agents.resume`。恢复时重新注册专业 Skill 和工具。首轮只允许原专业，提供方和模型名必须与日志相同，外部模型还应自行确认服务地址和凭据仍指向原项目。若之前任务中断，先核实外部作业状态。Lumen 不会自动重发仿真作业。
 
 ## 运行包与保留策略
 
 [裁剪规则](scripts/policy.mjs)把二、三类的核心包作为标准版入口。终端界面、PTC 调度入口、反馈和遥测等跨目录实现另行筛选。通过必需依赖或 peer 关联的兼容库保留在磁盘上，是否激活插件由 [Profile](home/profiles/lumen/cordis.patch.yml) 决定。当前是命令行助手，Web、SDK 和后台作业等组件可供后续装配。
 
-[构建脚本](scripts/pack.mjs)从本机 npm 安装离线复制所选包，保留嵌套版本和许可证。可用 `--from` 指定可信的 DSH npm 包根目录。目标已存在时不会覆盖，重建可用 `--out <新目录>`，验证时将该目录传给 `node scripts/verify.mjs <目录>`。设置 `LUMEN_RUNTIME` 可让启动脚本使用指定的本地构建。标准版针对 Lumen Profile，通用 DSH Web 和插件管理命令不在本次验收范围。
+[构建入口](build.ps1)在独立的 `.build/<版本>` 内暂存 npm 依赖，保留 Node 许可证。版本号集中在 [package.json](package.json) 的 `lumen` 字段。[裁剪脚本](scripts/pack.mjs)按实际安装路径保留嵌套依赖，检查版本并生成 `inventory.json`。输出目录已存在时拒绝覆盖。有完整暂存目录时，可用 `.\build.ps1 -Offline -Prefix '<暂存目录>' -Out '<新目录>'` 重新构建并验证。
 
-多个开发目录可共用同一份运行包。在没有本地 `runtime` 目录时，启动和验证脚本会读取 `runtime.local` 中一行可信的绝对路径。显式设置的 `LUMEN_RUNTIME` 优先。该文件不进 Git。
+运行包优先级依次为 `LUMEN_RUNTIME`、`runtime-0.3.0-rc.4`、`runtime.local` 所指的可信绝对路径。旧版 `runtime/` 不参与新版启动。以上本地文件及会话均不进 Git。
 
-需要复核 Fork 源码时，运行 `node scripts/source-plan.mjs <仓库路径>`，另加一个未占用的输出路径即可保存依赖清单。它跟踪生产依赖和必要的 peer，源码分析与从 npm 生成运行包分开。
+运行 `node scripts/source-plan.mjs <源码路径>` 核对生产依赖和必要的 peer。可再传一个未占用的文件路径来保存清单。输出中的 `version` 是被检查的源码版本，`target` 是产品锁定的版本。父仓库与独立检出的上游标签可能不同。构建只读取 npm 包，未使用父仓库的预编译模块。
+
+## 按专业加载 MCP 工具
+
+默认关闭。显式选择已接入的模型，在启动前将 `LUMEN_MCP_CONFIG` 指向可信的本地 JSON 文件的绝对路径。离线模型始终只使用内置样本。可按下方格式为各专业配置独立的 stdio 服务。示例路径需要替换，示例服务器来自 [测试目录](tests/mcp-server.cjs)。
+
+```json
+{
+  "optics": [{
+    "serverName": "optics_lab",
+    "command": "E:/lumen-agent/lumen/runtime-0.3.0-rc.4/node.exe",
+    "args": ["E:/lumen-agent/lumen/tests/mcp-server.cjs"],
+    "tools": ["read_measurement"]
+  }]
+}
+```
+
+可选专业为 `optics`、`electrical`、`cae`、`mechanical`。配置文件可以启动本机程序，请只使用受信任的只读服务，并在服务端限制可访问的项目。每个服务名全局唯一，`tools` 必须与该服务启动时提供的全部原始工具名一致。服务的发现和正式挂载是两次连接。挂载时复核数量，调用时检查注册实例、专业、任务状态和允许的名称。连接状态或工具目录发生变化时撤销该实例。使用同一台机器上的不同服务时也要分别配置权限。
+
+通过验证后，模型先看到该专业的 `load_tools` 入口，再按需选择工具。其他专业没有这个入口。MCP 结果可能发送给对应模型，示例工具的 `DEMO-A` 数值不能替代项目数据。
 
 ## 切换模型
 
@@ -66,7 +95,7 @@ Lumen 对话
            版本校验、必要字段交接、逐项列出结果和待补信息
 ```
 
-每个会话复用 DSH 的流式处理、工具调度、取消机制和日志。Profile 也声明了重试、检查点和文本压缩插件。测试覆盖了短对话和模拟服务端错误后的重试，未覆盖长对话压缩和外部作业取消。各专业会话在进程内复用，进程结束时统一释放。日志写入 `home/sessions`，下一次启动会新建对话，尚未实现跨重启恢复专业映射。
+每个会话复用 DSH 的流式处理、工具调度、取消机制和日志。Profile 也声明了重试、检查点和文本压缩插件。各专业会话在进程内复用，进程结束时统一释放。日志写入 `home/sessions`。下次启动默认新建对话，也可指定一个会话 ID 恢复。
 
 ## 代码阅读顺序
 
@@ -108,6 +137,6 @@ Lumen 对话
 5. **协作和取消**　有依赖的步骤等待有效交接，独立只读任务可并行。CAD 写入和仿真提交要校验具体目标与用户授权。对相同文档和求解器使用服务端锁，记录作业 ID 和去重键。停止回答时取消 Agent，已提交作业另走对应服务的取消和终态确认。
 6. **前端**　一个对话框配一个“自动 / 光学 / 电子电气 / CAE / 机械结构”选择器。会话侧栏显示本轮所选职责、依据、技能、可用工具、结果来源和待补字段。协调层最后汇总，保留专业之间不一致的结论及各自证据。
 
-### 版本迁移提醒
+### 新版装配
 
-设计参考了本机 `E:\lumen-agent` 源码提交 `841f76d3c5`。运行采用已安装的 DSH 0.2.2-rc.5。源码 0.2.3-alpha.3 将原生工具组件更名为 `@deepseek-ai/dsh-tool-registry-native`。迁移时以目标版本的 `packages/bundle/sdk-minimal/cordis.patch.yml` 及 Agent Loop 依赖为准，重新做启动和作用域测试。不要直接带入编程用的持久终端及全访问设置。
+本次核对了 [rc.4 官方配置](https://github.com/deepseek-ai/DeepSeek-Harness/blob/22a53e17f6b4c38096bfa655da76c46f2f9887b3/packages/bundle/sdk-minimal/cordis.patch.yml)。`session-store` 管理会话实例，`session-data-persisted` 连接 JSONL 后端，`tool-registry-native` 注册原生工具。DeepSeek 的认证插件只由对应模型的 overlay 装配。升级到其他版本时，应一起复核这些依赖、模型请求协议与工具隔离。

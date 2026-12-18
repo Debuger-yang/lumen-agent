@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { roles } from './router.mjs'
+import { mountRoleMcp } from './mcp-access.mjs'
 
 // Only these revision-matched, typed values may flow between roles in one turn.
 export function handoff(id, reports) {
@@ -38,7 +39,9 @@ export async function mountPack(scope, agent, pack, task) {
     text: '[Lumen Skill ' + skill.name + ']\n' + skill.content,
   })
   const authorized = exec => exec.agent === agent && exec.name === pack.tool && task.active
-  scope.tools.guard(exec => authorized(exec) ? undefined : '当前职责无权调用该工具')
+  let mcpAllows = () => false
+  scope.tools.guard(exec => authorized(exec) || (exec.agent === agent && task.active && mcpAllows(exec, task.allowedMcpTools))
+    ? undefined : '当前职责无权调用该工具')
   scope.tools.register({
     name: pack.tool,
     description: pack.description,
@@ -55,4 +58,5 @@ export async function mountPack(scope, agent, pack, task) {
       return JSON.stringify(report)
     },
   })
+  if (task.enableMcp) mcpAllows = await mountRoleMcp(scope, agent, pack.id)
 }

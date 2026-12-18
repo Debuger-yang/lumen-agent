@@ -4,5 +4,7 @@ home/profiles/lumen/node_modules/
 home/.env
 .env
 runtime/
+runtime-*/
+.build/
 runtime.local
 .lumen-test-*/

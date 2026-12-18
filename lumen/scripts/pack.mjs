@@ -4,19 +4,24 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, cpSync, realpathSyn
 import { dirname, join, relative, resolve, isAbsolute, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { selectRoots, excluded, dependencies } from './policy.mjs'
+import { selectRoots, checkSelection, dependencies, release } from './policy.mjs'
 
 const { values } = parseArgs({options: {
   from: {type:'string'}, out: {type:'string'}, engine: {type:'boolean'}, plan: {type:'boolean'},
 }})
 const project = fileURLToPath(new URL('../', import.meta.url))
-const input = realpathSync(values.from ?? join(dirname(process.execPath), 'node_modules/@deepseek-ai/dsh'))
-const out = resolve(values.out ?? join(project, 'runtime'))
+const input = realpathSync(values.from ?? join(project,'.build',release.dsh,'node_modules/@deepseek-ai/dsh'))
+const out = resolve(values.out ?? join(project, 'runtime-'+release.dsh))
 const json = file => JSON.parse(readFileSync(file,'utf8'))
 const manifest = dir => json(join(dir,'package.json'))
 const cli = manifest(input)
-if (cli.name !== '@deepseek-ai/dsh' || cli.version !== '0.2.2-rc.5') {
-  throw Error('This runtime recipe targets npm @deepseek-ai/dsh@0.2.2-rc.5. Check --from and native tool API.')
+if (cli.name !== '@deepseek-ai/dsh' || cli.version !== release.dsh) {
+  throw Error('Expected npm @deepseek-ai/dsh@'+release.dsh+'. Check --from or run build.ps1.')
+}
+const nodePackage=resolve(input,'../../node-win-x64')
+if (!values.plan && (process.platform!=='win32' || process.arch!=='x64' ||
+    manifest(nodePackage).version!==release.node || !existsSync(join(nodePackage,'LICENSE')))) {
+  throw Error('Missing pinned Windows x64 Node binary or license. Run build.ps1.')
 }
 const at = join(input, 'node_modules/@deepseek-ai')
 const packages = new Map()
@@ -72,10 +77,11 @@ for (const {name, parent, chain, optional} of queue) {
 if (missing.size) throw Error('Incomplete npm layout: '+[...missing].join(', '))
 const paths = [...included.values()].filter(({name})=>packages.has(name))
 const retained = new Set(paths.map(p=>p.name))
-const peers = paths.filter(p=>excluded.has(packages.get(p.name).split('/')[1]))
+const indirect = checkSelection(retained,packages,values.engine)
+const peers = paths.filter(p=>indirect.includes(p.name))
 for (const p of peers) if (roots.has(p.name)) throw Error('Excluded feature selected: '+p.name)
 const report = {
-  version:cli.version, platform:process.platform, arch:process.arch,
+  version:cli.version, node:release.node, platform:process.platform, arch:process.arch,
   edition:values.engine?'engine':'standard',
   installedDSH:packages.size, retainedDSH:retained.size, totalDependencies:included.size,
   retained:[...retained].sort(),
@@ -87,6 +93,8 @@ console.log(JSON.stringify({edition:report.edition, all:report.installedDSH, dsh
 if (!values.plan) {
   if (existsSync(out)) throw Error('Output already exists, choose a new --out directory: '+out)
   mkdirSync(out,{recursive:true})
+  cpSync(join(nodePackage,'bin/node.exe'),join(out,'node.exe'))
+  cpSync(join(nodePackage,'LICENSE'),join(out,'NODE-LICENSE'))
   // Ship licensed npm package files, omit development sources/maps only from DSH packages.
   function copyPackage(dir,target,dsh) {
     cpSync(dir,target,{recursive:true,filter:file=>{

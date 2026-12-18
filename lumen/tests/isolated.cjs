@@ -44,15 +44,20 @@ globalThis.fetch = async (input, options) => {
     stream=events.map(e=>'event: '+e.type+'\ndata: '+JSON.stringify(e)+'\n\n').join('')
   } else if (url.pathname === '/v1/chat/completions') {
     // Force a real Agent Loop round trip through the OpenAI-compatible adapter.
-    const first=requests.length===1
-    if (!first) {
+    const mcp=!!process.env.TEST_MCP
+    const calls=mcp ? [
+      ['call_discover','mcp__optics_lab__load_tools',{tools:['read_measurement']}],
+      ['call_measure','mcp__optics_lab__read_measurement',{}],
+    ] : [['call_optics','sample_photometry',{}]]
+    const call=calls[requests.length-1]
+    if (requests.length>1) {
       const result=body.messages.findLast(m=>m.role==='tool')
-      toolResults.push({id:result?.tool_call_id, content:result?.content})
+      if (result) toolResults.push({id:result.tool_call_id, content:result.content})
     }
-    const chunks=first ? [
-      {delta:{role:'assistant',content:null,tool_calls:[{index:0,id:'call_optics',type:'function',
-        function:{name:'sample_photometry',arguments:'{'}}]},finish_reason:null},
-      {delta:{tool_calls:[{index:0,function:{arguments:'}'}}]},finish_reason:null},
+    const chunks=call ? [
+      {delta:{role:'assistant',content:null,tool_calls:[{index:0,id:call[0],type:'function',
+        function:{name:call[1],arguments:'{'}}]},finish_reason:null},
+      {delta:{tool_calls:[{index:0,function:{arguments:JSON.stringify(call[2]).slice(1)}}]},finish_reason:null},
       {delta:{},finish_reason:'tool_calls'},
     ] : [
       {delta:{role:'assistant',content:'fixture-completions-ok'},finish_reason:null},

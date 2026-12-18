@@ -62,8 +62,8 @@ export function route(request, previous = [], focus = null) {
 }
 
 // Use one coordinator per project conversation. Selection never calls a tool.
-export function createRouter() {
-  let previous = [], focus = null
+export function createRouter(resumedRole) {
+  let previous = resumedRole ? [resumedRole] : [], focus = null
   return function next(request) {
     const plan = route(request, previous, focus)
     if (plan.mode === 'select') focus = plan.focus
